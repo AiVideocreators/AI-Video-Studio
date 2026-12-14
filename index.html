@@ -6,11 +6,14 @@
 <title>Sheftech Video Studio</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
-  <h1>Video Studio</h1>
+  <div class="brand"><img src="logo.png" alt="" width="56" height="56"><h1>Video Studio</h1></div>
   <p>Your face, your voice, one script. 1 to 5 minutes, any shape.</p>
 </header>
 
@@ -19,8 +22,8 @@
 
     <fieldset>
       <legend>Your avatar</legend>
-      <label class="drop" for="avatarFile"><span id="avatarName">Upload a clear, front-facing photo or short video of yourself</span></label>
-      <input type="file" id="avatarFile" accept="image/*,video/*" hidden>
+      <label class="drop" for="avatarFile"><span id="avatarName">Upload a clear, front-facing photo of yourself, face centered</span></label>
+      <input type="file" id="avatarFile" accept="image/*" hidden>
     </fieldset>
 
     <fieldset>
@@ -56,6 +59,11 @@
         <input type="number" id="ch" min="1" placeholder="H">
         <button type="button" id="applyCustom" class="ghost">Use custom</button>
       </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Access code</legend>
+      <input type="password" id="access" autocomplete="off" placeholder="Needed for the live backend">
     </fieldset>
 
     <label class="consent"><input type="checkbox" id="consent"> This is my own face and voice, or I have written permission to use them.</label>

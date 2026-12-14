@@ -1,17 +1,12 @@
 /* ---------- CONFIG ----------
-   A browser page cannot create AI video or clone a voice by itself, and it must
-   never hold your API keys. Point API_BASE at your own small backend that calls a
-   provider (HeyGen, D-ID, Synthesia, ElevenLabs, etc.) and exposes:
-     POST /voice   (FormData: sample)            -> { voiceId }
-     POST /avatar  (FormData: media)             -> { avatarId }
-     POST /video   (JSON: script,voiceId,avatarId,ratio) -> { jobId }
-     GET  /video/:jobId                          -> { status:"queued|working|done|failed", progress:0-100, url }
-   Leave API_BASE empty to run in demo mode (no real video). */
-const API_BASE = "";
+   The backend lives in /functions/api and runs on Cloudflare Pages at the same address.
+   Set API_BASE to "" to switch back to demo mode. */
+const API_BASE = "/api";
 const MIN_SEC = 60, MAX_SEC = 300, WPM = 150;
 
 const $ = id => document.getElementById(id);
-const state = { avatarFile:null, voiceBlob:null, ratio:[9,16], videoUrl:null, recorder:null };
+const saved = (() => { try { return localStorage.getItem("studio.voiceId"); } catch { return null; } })();
+const state = { avatarFile:null, voiceBlob:null, voiceId:saved, ratio:[9,16], videoUrl:null, recorder:null };
 
 /* ---------- avatar ---------- */
 $("avatarFile").onchange = e => {
@@ -29,7 +24,8 @@ $("avatarFile").onchange = e => {
 $("voiceFile").onchange = e => setVoice(e.target.files[0]);
 function setVoice(blob){
   if (!blob) return;
-  state.voiceBlob = blob;
+  state.voiceBlob = blob; state.voiceId = null;
+  try { localStorage.removeItem("studio.voiceId"); } catch {}
   $("voicePreview").src = URL.createObjectURL(blob);
   $("voicePreview").hidden = false;
   $("voiceHint").textContent = "Voice sample ready.";
@@ -88,39 +84,42 @@ setRatio(9,16);
 
 /* ---------- generate ---------- */
 function refresh(){
-  $("generate").disabled = !($("consent").checked && state.avatarFile && state.voiceBlob && lengthOk());
+  $("generate").disabled = !($("consent").checked && state.avatarFile && (state.voiceBlob || state.voiceId) && lengthOk());
 }
 $("consent").onchange = refresh;
 const say = t => $("status").textContent = t;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
-async function api(path, opts){
-  const r = await fetch(API_BASE + path, opts);
-  if (!r.ok) throw new Error(`Server said ${r.status}`);
-  return r.json();
+async function api(path, opts = {}){
+  const r = await fetch(API_BASE + path, { ...opts, headers: { "X-Access-Code": $("access").value, ...(opts.headers || {}) } });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || `Server said ${r.status}`);
+  return d;
 }
 
 $("generate").onclick = async () => {
   $("generate").disabled = true; $("exportBtn").disabled = true;
   try {
     if (!API_BASE) { await demo(); return; }
-    say("Cloning your voice…");
-    const vf = new FormData(); vf.append("sample", state.voiceBlob);
-    const { voiceId } = await api("/voice", { method:"POST", body:vf });
-    say("Building your avatar…");
-    const af = new FormData(); af.append("media", state.avatarFile);
-    const { avatarId } = await api("/avatar", { method:"POST", body:af });
-    say("Starting video…");
-    const { jobId } = await api("/video", { method:"POST", headers:{"Content-Type":"application/json"},
-      body: JSON.stringify({ script:$("script").value, voiceId, avatarId, ratio:state.ratio.join(":") }) });
+    if (!state.voiceId) {
+      say("Cloning your voice…");
+      const vf = new FormData(); vf.append("sample", state.voiceBlob);
+      state.voiceId = (await api("/voice", { method:"POST", body:vf })).voiceId;
+      try { localStorage.setItem("studio.voiceId", state.voiceId); } catch {}
+    }
+    say("Speaking your script and starting the video…");
+    const fd = new FormData();
+    fd.append("script", $("script").value); fd.append("voiceId", state.voiceId); fd.append("media", state.avatarFile);
+    const { jobId } = await api("/video", { method:"POST", body:fd });
+    const t0 = Date.now();
     for (;;) {
-      await wait(4000);
+      await wait(5000);
       const j = await api(`/video/${jobId}`);
-      if (j.status === "failed") throw new Error("The provider could not make this video.");
-      say(`Rendering… ${j.progress || 0}%`);
+      if (j.status === "failed") throw new Error(j.error || "The video could not be made.");
+      say(`Rendering… ${Math.round((Date.now() - t0) / 1000)}s. A 5 minute video can take several minutes.`);
       if (j.status === "done") { showVideo(j.url); break; }
     }
-  } catch (err) { say("Something went wrong: " + err.message + " Check your backend and try again."); }
+  } catch (err) { say("Something went wrong: " + err.message); }
   refresh();
 };
 
@@ -169,3 +168,5 @@ $("exportBtn").onclick = async () => {
   rec.start(); await v.play(); draw();
   v.onended = () => rec.stop();
 };
+
+if (state.voiceId) { $("voiceHint").textContent = "Your saved voice is ready. Record or upload a new sample only to replace it."; refresh(); }

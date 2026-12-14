@@ -46,3 +46,7 @@ audio{width:100%;margin-top:10px}
 #download{display:inline-block;margin-top:12px;color:var(--accent);font-weight:600}
 @media (prefers-reduced-motion:reduce){.frame{transition:none}}
 @media (max-width:860px){.layout{grid-template-columns:1fr}.stage{position:static;order:-1}}
+
+.brand{display:flex;align-items:center;gap:14px}
+.brand img{border-radius:12px;object-fit:cover}
+#access{width:100%;font:inherit;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
