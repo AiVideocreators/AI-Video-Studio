@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sheftech Video Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>Video Studio</h1>
+  <p>Your face, your voice, one script. 1 to 5 minutes, any shape.</p>
+</header>
+
+<main class="layout">
+  <section class="controls">
+
+    <fieldset>
+      <legend>Your avatar</legend>
+      <label class="drop" for="avatarFile"><span id="avatarName">Upload a clear, front-facing photo or short video of yourself</span></label>
+      <input type="file" id="avatarFile" accept="image/*,video/*" hidden>
+    </fieldset>
+
+    <fieldset>
+      <legend>Your voice</legend>
+      <div class="row">
+        <button type="button" id="recBtn" class="ghost">Record sample</button>
+        <label class="ghost btn" for="voiceFile">Upload audio</label>
+        <input type="file" id="voiceFile" accept="audio/*" hidden>
+      </div>
+      <audio id="voicePreview" controls hidden></audio>
+      <p class="hint" id="voiceHint">Read for 30 to 60 seconds in a quiet room.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Script</legend>
+      <textarea id="script" rows="9" placeholder="Type or paste what you want to say."></textarea>
+      <div class="meter"><div id="meterBar"></div></div>
+      <p class="hint" id="durHint">0 words, about 0:00. Videos run from 1:00 to 5:00.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Shape</legend>
+      <div class="ratios" id="ratios">
+        <button type="button" data-w="9" data-h="16" class="on">9:16<small>TikTok, Reels, Shorts</small></button>
+        <button type="button" data-w="1" data-h="1">1:1<small>Feed posts</small></button>
+        <button type="button" data-w="4" data-h="5">4:5<small>Instagram, Facebook</small></button>
+        <button type="button" data-w="16" data-h="9">16:9<small>YouTube, LinkedIn</small></button>
+        <button type="button" data-w="4" data-h="3">4:3<small>Classic</small></button>
+        <button type="button" data-w="21" data-h="9">21:9<small>Cinematic</small></button>
+      </div>
+      <div class="row custom">
+        <input type="number" id="cw" min="1" placeholder="W"> <span>:</span>
+        <input type="number" id="ch" min="1" placeholder="H">
+        <button type="button" id="applyCustom" class="ghost">Use custom</button>
+      </div>
+    </fieldset>
+
+    <label class="consent"><input type="checkbox" id="consent"> This is my own face and voice, or I have written permission to use them.</label>
+    <button type="button" id="generate" class="primary" disabled>Generate video</button>
+    <p class="hint" id="status" role="status"></p>
+  </section>
+
+  <section class="stage">
+    <div class="frame" id="frame">
+      <video id="player" playsinline controls hidden></video>
+      <img id="avatarImg" alt="" hidden>
+      <div class="empty" id="empty">Your video appears here in the shape you pick.</div>
+      <div class="caption" id="caption" hidden></div>
+    </div>
+    <div class="row end">
+      <span class="hint" id="sizeHint">1080 × 1920</span>
+      <button type="button" id="exportBtn" class="primary" disabled>Export in this shape</button>
+    </div>
+    <a id="download" hidden>Download</a>
+  </section>
+</main>
+
+<script src="Script.js"></script>
+</body>
+</html>
