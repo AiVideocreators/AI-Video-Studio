@@ -1,91 +1,129 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sheftech Video Studio</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<meta name="description" content="Make talking videos from a script with 200+ avatars, 100+ voices, or your own face and voice.">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
-  <div class="brand"><img src="logo.png" alt="" width="56" height="56"><h1>Video Studio</h1></div>
-  <p>Your face, your voice, one script. 1 to 5 minutes, any shape.</p>
+  <div class="brand"><img src="logo.png" alt="" width="48" height="48"><div><h1>Video Studio</h1><p>Script in, talking video out.</p></div></div>
+  <div class="tools">
+    <input type="password" id="access" autocomplete="off" placeholder="Access code" aria-label="Access code">
+    <button type="button" id="theme" class="ghost" aria-label="Switch light or dark">Light</button>
+  </div>
 </header>
 
 <main class="layout">
-  <section class="controls">
+  <div class="controls">
 
-    <fieldset>
-      <legend>Your avatar</legend>
-      <label class="drop" for="avatarFile"><span id="avatarName">Upload a clear, front-facing photo of yourself, face centered</span></label>
-      <input type="file" id="avatarFile" accept="image/*" hidden>
-    </fieldset>
-
-    <fieldset>
-      <legend>Your voice</legend>
-      <div class="row">
-        <button type="button" id="recBtn" class="ghost">Record sample</button>
-        <label class="ghost btn" for="voiceFile">Upload audio</label>
-        <input type="file" id="voiceFile" accept="audio/*" hidden>
+    <section class="card">
+      <h2>1. Choose an avatar</h2>
+      <div class="bar">
+        <input type="search" id="avSearch" placeholder="Search avatars">
+        <select id="avGender" aria-label="Avatar gender"><option value="">All</option><option value="female">Female</option><option value="male">Male</option></select>
       </div>
-      <audio id="voicePreview" controls hidden></audio>
-      <p class="hint" id="voiceHint">Read for 30 to 60 seconds in a quiet room.</p>
-    </fieldset>
+      <div class="chosen" id="avChosen">No avatar selected</div>
+      <div class="grid" id="avatarGrid" role="listbox" aria-label="Avatars">
+        <label class="tile upload" for="avatarFile"><span class="plus">+</span><span>Upload your photo</span></label>
+      </div>
+      <input type="file" id="avatarFile" accept="image/png,image/jpeg,image/webp" hidden>
+      <div class="more"><span id="avCount" class="hint"></span><button type="button" id="avMore" class="ghost">Load more</button></div>
+    </section>
 
-    <fieldset>
-      <legend>Script</legend>
-      <textarea id="script" rows="9" placeholder="Type or paste what you want to say."></textarea>
+    <section class="card">
+      <h2>2. Choose a voice</h2>
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab on" data-tab="lib">Voice library</button>
+        <button type="button" class="tab" data-tab="mine">My voice</button>
+      </div>
+      <div id="tab-lib">
+        <div class="bar">
+          <input type="search" id="vSearch" placeholder="Search voices">
+          <select id="vLang" aria-label="Language">
+            <option>English</option><option>Spanish</option><option>French</option><option>German</option><option>Portuguese</option>
+            <option>Italian</option><option>Arabic</option><option>Hindi</option><option>Chinese</option><option>Japanese</option><option value="">All languages</option>
+          </select>
+          <select id="vGender" aria-label="Voice gender"><option value="">All</option><option value="female">Female</option><option value="male">Male</option></select>
+        </div>
+        <div class="vlist" id="voiceList"></div>
+        <div class="more"><span id="vCount" class="hint"></span><button type="button" id="vMore" class="ghost">Load more</button></div>
+      </div>
+      <div id="tab-mine" hidden>
+        <p class="hint">Clone your own voice from a 30 to 60 second sample, or lip-sync to a finished recording.</p>
+        <div class="row">
+          <button type="button" id="recBtn" class="ghost">Record sample</button>
+          <label class="ghost btn" for="voiceFile">Upload sample</label>
+          <input type="file" id="voiceFile" accept="audio/*" hidden>
+        </div>
+        <audio id="samplePreview" controls hidden></audio>
+        <p class="hint" id="sampleHint"></p>
+        <div class="row">
+          <label class="ghost btn" for="audioFile">Use a finished recording instead</label>
+          <input type="file" id="audioFile" accept="audio/*" hidden>
+        </div>
+      </div>
+      <div class="chosen" id="vChosen">No voice selected</div>
+    </section>
+
+    <section class="card">
+      <h2>3. Write your script</h2>
+      <select id="template" aria-label="Start from a template">
+        <option value="">Start from a template</option>
+        <option value="intro">Introduce myself</option>
+        <option value="promo">Promote a product</option>
+        <option value="tips">Share 3 tips</option>
+      </select>
+      <textarea id="script" rows="8" placeholder="Type or paste what you want to say."></textarea>
       <div class="meter"><div id="meterBar"></div></div>
       <p class="hint" id="durHint">0 words, about 0:00. Videos run from 1:00 to 5:00.</p>
-    </fieldset>
+    </section>
 
-    <fieldset>
-      <legend>Shape</legend>
+    <section class="card">
+      <h2>4. Pick a shape</h2>
       <div class="ratios" id="ratios">
-        <button type="button" data-w="9" data-h="16" class="on">9:16<small>TikTok, Reels, Shorts</small></button>
+        <button type="button" data-w="9" data-h="16" class="on">9:16<small>TikTok, Reels, Shorts, Status</small></button>
         <button type="button" data-w="1" data-h="1">1:1<small>Feed posts</small></button>
         <button type="button" data-w="4" data-h="5">4:5<small>Instagram, Facebook</small></button>
-        <button type="button" data-w="16" data-h="9">16:9<small>YouTube, LinkedIn</small></button>
+        <button type="button" data-w="16" data-h="9">16:9<small>YouTube, LinkedIn, X</small></button>
         <button type="button" data-w="4" data-h="3">4:3<small>Classic</small></button>
         <button type="button" data-w="21" data-h="9">21:9<small>Cinematic</small></button>
       </div>
       <div class="row custom">
-        <input type="number" id="cw" min="1" placeholder="W"> <span>:</span>
-        <input type="number" id="ch" min="1" placeholder="H">
+        <input type="number" id="cw" min="1" placeholder="W" aria-label="Width"><span>:</span>
+        <input type="number" id="ch" min="1" placeholder="H" aria-label="Height">
         <button type="button" id="applyCustom" class="ghost">Use custom</button>
       </div>
-    </fieldset>
+    </section>
 
-    <fieldset>
-      <legend>Access code</legend>
-      <input type="password" id="access" autocomplete="off" placeholder="Needed for the live backend">
-    </fieldset>
+    <div class="dock">
+      <label class="consent"><input type="checkbox" id="consent"> I own this face and voice, or have written permission to use them.</label>
+      <div class="row between"><span class="hint" id="status" role="status">Pick an avatar, a voice and a script.</span>
+      <button type="button" id="generate" class="primary" disabled>Generate video</button></div>
+    </div>
+  </div>
 
-    <label class="consent"><input type="checkbox" id="consent"> This is my own face and voice, or I have written permission to use them.</label>
-    <button type="button" id="generate" class="primary" disabled>Generate video</button>
-    <p class="hint" id="status" role="status"></p>
-  </section>
-
-  <section class="stage">
+  <aside class="stage" id="stage">
     <div class="frame" id="frame">
       <video id="player" playsinline controls hidden></video>
       <img id="avatarImg" alt="" hidden>
       <div class="empty" id="empty">Your video appears here in the shape you pick.</div>
-      <div class="caption" id="caption" hidden></div>
     </div>
-    <div class="row end">
+    <div class="row between">
       <span class="hint" id="sizeHint">1080 × 1920</span>
       <button type="button" id="exportBtn" class="primary" disabled>Export in this shape</button>
     </div>
     <a id="download" hidden>Download</a>
-  </section>
+    <div class="card slim"><h2>My videos</h2><div id="history" class="hist"><span class="hint">Videos you make show up here, so you can come back to them.</span></div></div>
+  </aside>
 </main>
-
 <script src="Script.js"></script>
 </body>
 </html>
