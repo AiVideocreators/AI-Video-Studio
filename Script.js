@@ -23,8 +23,8 @@ $("theme").onclick = () => {
   document.documentElement.dataset.theme = t; store.set("studio.theme", t); syncTheme();
 };
 syncTheme();
-$("access").value = sessionStorage.getItem("studio.code") || "";
-$("access").onchange = () => { sessionStorage.setItem("studio.code", $("access").value); resetLists(); };
+$("access").value = localStorage.getItem("studio.code") || "";
+$("access").onchange = () => { localStorage.setItem("studio.code", $("access").value); resetLists(); };
 
 async function api(path, opts = {}) {
   const r = await fetch(API + path, { ...opts, headers: { "X-Access-Code": $("access").value, ...(opts.headers || {}) } });
@@ -48,15 +48,15 @@ function renderAvatars() {
   const list = state.av.items.filter(a => (!g || (a.gender || "").toLowerCase() === g) &&
     (!q || (a.name + " " + a.tags.join(" ")).toLowerCase().includes(q)));
   list.forEach(a => avGrid.append(avatarTile(a)));
-  $("avCount").textContent = `${list.length} shown, ${state.av.items.length} loaded`;
+  $("avCount").textContent = state.av.error || `${list.length} shown, ${state.av.items.length} loaded`;
   $("avMore").hidden = state.av.done;
 }
 async function loadAvatars() {
   const s = state.av; if (s.loading || s.done) return; s.loading = true; $("avMore").disabled = true;
   try {
     const d = await api("/avatars" + (s.next ? "?token=" + encodeURIComponent(s.next) : ""));
-    s.items.push(...d.items); s.next = d.next; s.done = !d.next;
-  } catch (e) { say(e.message); s.done = true; }
+    s.items.push(...d.items); s.next = d.next; s.done = !d.next; s.error = "";
+  } catch (e) { s.error = "Could not load avatars: " + e.message; }
   s.loading = false; $("avMore").disabled = false; renderAvatars();
 }
 avGrid.onclick = e => {
@@ -91,7 +91,7 @@ function renderVoices() {
   $("voiceList").innerHTML = list.map(v => `<div class="v${state.voice && state.voice.id === v.id ? " on" : ""}" data-id="${esc(v.id)}">
     <div><b>${esc(v.name)}</b><small>${esc(v.language)}${v.gender ? ", " + esc(v.gender) : ""}</small></div>
     ${v.preview ? `<button type="button" class="ghost play" data-play="${esc(v.id)}">${playingId === v.id ? "Stop" : "Play"}</button>` : ""}</div>`).join("");
-  $("vCount").textContent = `${list.length} shown, ${state.vo.items.length} loaded`;
+  $("vCount").textContent = state.vo.error || `${list.length} shown, ${state.vo.items.length} loaded`;
   $("vMore").hidden = state.vo.done;
 }
 async function loadVoices() {
@@ -100,8 +100,8 @@ async function loadVoices() {
   if ($("vLang").value) p.set("language", $("vLang").value);
   if ($("vGender").value) p.set("gender", $("vGender").value);
   if (s.next) p.set("token", s.next);
-  try { const d = await api("/voices?" + p); s.items.push(...d.items); s.next = d.next; s.done = !d.next; }
-  catch (e) { say(e.message); s.done = true; }
+  try { const d = await api("/voices?" + p); s.items.push(...d.items); s.next = d.next; s.done = !d.next; s.error = ""; }
+  catch (e) { s.error = "Could not load voices: " + e.message; }
   s.loading = false; $("vMore").disabled = false; renderVoices();
 }
 function reloadVoices() { state.vo = { items: [], next: null, loading: false, done: false }; renderVoices(); loadVoices(); }
@@ -244,7 +244,8 @@ async function poll(jobId) {
 function showVideo(url) {
   const v = $("player"); v.crossOrigin = "anonymous"; v.src = url; v.hidden = false;
   $("avatarImg").hidden = true; $("empty").hidden = true; $("exportBtn").disabled = false;
-  say("Ready. Pick a shape and export.");
+  $("dlOrig").href = url; $("dlOrig").hidden = false;
+  say("Your video is ready. Press play, then export in the shape you want.");
 }
 
 /* ---------- my videos ---------- */
@@ -290,4 +291,8 @@ function resetLists() {
   state.av = { items: [], next: null, loading: false, done: false }; state.vo = { items: [], next: null, loading: false, done: false };
   renderAvatars(); renderVoices(); loadAvatars(); loadVoices();
 }
-$("script").oninput(); renderAvatars(); renderVoices(); loadAvatars(); loadVoices();
+$("script").oninput(); renderAvatars(); renderVoices();
+fetch(API + "/config").then(r => r.json()).then(c => {
+  $("access").hidden = !c.locked;
+  if (!c.ready) say("HEYGEN_API_KEY is not set on the server yet. Add it in Cloudflare, then redeploy.");
+}).catch(() => {}).finally(() => { loadAvatars(); loadVoices(); });
