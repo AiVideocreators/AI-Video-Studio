@@ -2,6 +2,7 @@
 // Avatar: avatarId (library) OR photo (your upload).
 // Voice:  voiceId (HeyGen library) OR clonedVoiceId (your ElevenLabs clone) OR audio (your own recording).
 // Also: script, ratio ("9:16").
+const errMsg = d => (d && ((d.error && (d.error.message || (typeof d.error === "string" ? d.error : ""))) || d.message)) || "";
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json" } });
 const SHAPES = { "16:9": 16 / 9, "9:16": 9 / 16, "4:5": 4 / 5, "5:4": 5 / 4, "1:1": 1 };
 
@@ -26,7 +27,7 @@ export async function onRequestPost({ request, env }) {
     const f = new FormData(); f.append("file", blob, name);
     const r = await fetch("https://api.heygen.com/v3/assets", { method: "POST", headers: hg, body: f });
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error((d.error && d.error.message) || "HeyGen upload failed (" + r.status + ").");
+    if (!r.ok) throw new Error(errMsg(d) || "HeyGen upload failed (" + r.status + ").");
     return d.data.asset_id;
   };
   try {
@@ -49,7 +50,7 @@ export async function onRequestPost({ request, env }) {
 
     const r = await fetch("https://api.heygen.com/v3/videos", { method: "POST", headers: { ...hg, "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) return json({ error: (d.error && d.error.message) || "HeyGen could not start the video (" + r.status + ")." }, 502);
+    if (!r.ok) return json({ error: errMsg(d) || "HeyGen could not start the video (" + r.status + ")." }, 502);
     return json({ jobId: d.data.video_id });
   } catch (e) { return json({ error: e.message || "Unexpected server error." }, 502); }
 }

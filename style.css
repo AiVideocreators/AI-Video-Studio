@@ -55,7 +55,7 @@ audio{width:100%;margin-top:10px}
 .ratios small{font-weight:400;color:var(--mute);font-size:.72rem}
 .ratios button.on{border-color:var(--accent2);box-shadow:inset 0 0 0 1px var(--accent2)}
 .custom input{width:70px}
-.dock{position:sticky;bottom:0;z-index:5;background:color-mix(in srgb,var(--panel) 94%,transparent);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px calc(12px + env(safe-area-inset-bottom))}
+.dock{position:sticky;bottom:0;z-index:5;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px calc(12px + env(safe-area-inset-bottom))}
 .consent{display:flex;gap:8px;font-size:.86rem;align-items:flex-start}
 .consent input{min-height:0;margin-top:3px}
 .stage{position:sticky;top:12px}
@@ -78,3 +78,5 @@ audio{width:100%;margin-top:10px}
   .between{flex-direction:column;align-items:stretch}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.hint.bad{color:#FF6B6B;font-weight:600}
+.tile img{background:var(--panel2)}

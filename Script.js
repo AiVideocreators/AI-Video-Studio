@@ -7,11 +7,11 @@ const store = {
 };
 const state = {
   avatar: null, voice: null, ratio: [9, 16], out: [1080, 1920],
-  clonedId: store.get("studio.voiceId", null), sample: null, recorder: null, busy: false,
+  clonedId: store.get("studio.voiceId", null), sample: null, recorder: null, busy: false, err: "",
   av: { items: [], next: null, loading: false, done: false },
   vo: { items: [], next: null, loading: false, done: false }
 };
-const say = t => $("status").textContent = t;
+const say = t => { $("status").textContent = t; $("status").classList.toggle("bad", t === state.err && !!t); };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -24,7 +24,7 @@ $("theme").onclick = () => {
 };
 syncTheme();
 $("access").value = localStorage.getItem("studio.code") || "";
-$("access").onchange = () => { localStorage.setItem("studio.code", $("access").value); resetLists(); };
+$("access").onchange = () => { localStorage.setItem("studio.code", $("access").value); state.err = ""; if (state.av.error || state.vo.error || !state.av.items.length || !state.vo.items.length) resetLists(); else refresh(); };
 
 async function api(path, opts = {}) {
   const r = await fetch(API + path, { ...opts, headers: { "X-Access-Code": $("access").value, ...(opts.headers || {}) } });
@@ -42,22 +42,31 @@ function avatarTile(a) {
   if (state.avatar && state.avatar.id === a.id) b.classList.add("on");
   return b;
 }
-function renderAvatars() {
-  const q = $("avSearch").value.trim().toLowerCase(), g = $("avGender").value;
-  [...avGrid.querySelectorAll(".tile:not(.upload)")].forEach(n => n.remove());
-  const list = state.av.items.filter(a => (!g || (a.gender || "").toLowerCase() === g) &&
-    (!q || (a.name + " " + a.tags.join(" ")).toLowerCase().includes(q)));
-  list.forEach(a => avGrid.append(avatarTile(a)));
-  $("avCount").textContent = state.av.error || `${list.length} shown, ${state.av.items.length} loaded`;
+function renderAvatars(full = true) {
+  const q = $("avSearch").value.trim().toLowerCase(), g = $("avGender").value, filtered = !!(q || g), items = state.av.items;
+  if (full || filtered || state.av.shown == null) {
+    [...avGrid.querySelectorAll('.tile:not(.upload):not([data-id="photo"])')].forEach(n => n.remove()); state.av.shown = 0;
+  }
+  const list = filtered ? items.filter(a => (!g || (a.gender || "").toLowerCase() === g) && (!q || (a.name + " " + a.tags.join(" ")).toLowerCase().includes(q)))
+                        : items.slice(state.av.shown);
+  const frag = document.createDocumentFragment(); list.forEach(a => frag.append(avatarTile(a))); avGrid.append(frag);
+  if (!filtered) state.av.shown = items.length;
+  $("avCount").textContent = state.av.error || `${filtered ? list.length : items.length} shown, ${items.length} loaded`;
   $("avMore").hidden = state.av.done;
 }
+const debounce = (f, ms = 180) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => f(...a), ms); }; };
+const cacheGet = k => { const c = store.get("studio.cache." + k, null); return c && Date.now() - c.t < 36e5 ? c : null; };
+const cacheSet = (k, d) => store.set("studio.cache." + k, { t: Date.now(), ...d });
 async function loadAvatars() {
   const s = state.av; if (s.loading || s.done) return; s.loading = true; $("avMore").disabled = true;
+  const first = !s.items.length, hit = first && cacheGet("av");
+  if (hit) { s.items = hit.items; s.next = hit.next; s.done = !hit.next; s.loading = false; $("avMore").disabled = false; return renderAvatars(false); }
   try {
     const d = await api("/avatars" + (s.next ? "?token=" + encodeURIComponent(s.next) : ""));
+    if (first) cacheSet("av", { items: d.items, next: d.next });
     s.items.push(...d.items); s.next = d.next; s.done = !d.next; s.error = "";
   } catch (e) { s.error = "Could not load avatars: " + e.message; }
-  s.loading = false; $("avMore").disabled = false; renderAvatars();
+  s.loading = false; $("avMore").disabled = false; renderAvatars(false);
 }
 avGrid.onclick = e => {
   const t = e.target.closest(".tile:not(.upload)"); if (!t) return;
@@ -66,7 +75,7 @@ avGrid.onclick = e => {
   if (a) pickAvatar({ type: "library", id: a.id, name: a.name, image: a.image });
 };
 function pickAvatar(a) {
-  state.avatar = a;
+  state.avatar = a; state.err = "";
   $("avChosen").textContent = "Avatar: " + a.name; $("avChosen").classList.add("ok");
   avGrid.querySelectorAll(".tile").forEach(n => n.classList.toggle("on", n.dataset.id === a.id));
   if (a.image) { $("avatarImg").src = a.image; $("avatarImg").hidden = false; $("empty").hidden = true; }
@@ -80,7 +89,7 @@ $("avatarFile").onchange = e => {
   state.avatar = a; pickAvatar(a);
 };
 $("avMore").onclick = loadAvatars;
-$("avSearch").oninput = $("avGender").onchange = renderAvatars;
+$("avSearch").oninput = debounce(renderAvatars); $("avGender").onchange = () => renderAvatars();
 new IntersectionObserver(es => { if (es[0].isIntersecting) loadAvatars(); }, { root: avGrid, rootMargin: "200px" }).observe($("avMore"));
 
 /* ---------- voices ---------- */
@@ -100,13 +109,15 @@ async function loadVoices() {
   if ($("vLang").value) p.set("language", $("vLang").value);
   if ($("vGender").value) p.set("gender", $("vGender").value);
   if (s.next) p.set("token", s.next);
-  try { const d = await api("/voices?" + p); s.items.push(...d.items); s.next = d.next; s.done = !d.next; s.error = ""; }
+  const ck = "vo:" + ($("vLang").value || "all") + ":" + ($("vGender").value || "all"), first = !s.items.length, hit = first && cacheGet(ck);
+  if (hit) { s.items = hit.items; s.next = hit.next; s.done = !hit.next; s.loading = false; $("vMore").disabled = false; return renderVoices(); }
+  try { const d = await api("/voices?" + p); if (first) cacheSet(ck, { items: d.items, next: d.next }); s.items.push(...d.items); s.next = d.next; s.done = !d.next; s.error = ""; }
   catch (e) { s.error = "Could not load voices: " + e.message; }
   s.loading = false; $("vMore").disabled = false; renderVoices();
 }
 function reloadVoices() { state.vo = { items: [], next: null, loading: false, done: false }; renderVoices(); loadVoices(); }
 $("vLang").onchange = $("vGender").onchange = reloadVoices;
-$("vSearch").oninput = renderVoices;
+$("vSearch").oninput = debounce(renderVoices);
 $("vMore").onclick = loadVoices;
 $("voiceList").onclick = e => {
   const pb = e.target.closest("[data-play]");
@@ -122,7 +133,7 @@ $("voiceList").onclick = e => {
 player.onended = () => { playingId = null; renderVoices(); };
 
 function setVoice(v) {
-  state.voice = v;
+  state.voice = v; state.err = "";
   $("vChosen").textContent = "Voice: " + v.name; $("vChosen").classList.add("ok");
   renderVoices(); refresh();
 }
@@ -176,7 +187,7 @@ const fmt = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2,
 const lengthOk = () => { const s = words() / WPM * 60; return s >= MIN_SEC && s <= MAX_SEC; };
 $("script").value = store.get("studio.script", "");
 $("script").oninput = () => {
-  const n = words(), s = n / WPM * 60; store.set("studio.script", $("script").value);
+  state.err = ""; const n = words(), s = n / WPM * 60; store.set("studio.script", $("script").value);
   $("meterBar").style.width = Math.min(100, s / MAX_SEC * 100) + "%"; $("meterBar").classList.toggle("ok", lengthOk());
   $("durHint").textContent = `${n} words, about ${fmt(s)}. ` + (s < MIN_SEC ? `Add about ${Math.ceil((MIN_SEC - s) / 60 * WPM)} more words for 1:00.` :
     s > MAX_SEC ? `Cut about ${Math.ceil((s - MAX_SEC) / 60 * WPM)} words to fit 5:00.` : "Good length.");
@@ -204,12 +215,14 @@ setRatio(9, 16);
 function refresh() {
   const v = state.voice, ok = $("consent").checked && state.avatar && v && (v.mode === "audio" || lengthOk());
   $("generate").disabled = !ok || state.busy;
-  if (!state.busy) say(!state.avatar ? "Pick an avatar." : !v ? "Pick a voice." : v.mode !== "audio" && !lengthOk() ? "Script needs to run 1:00 to 5:00." : !$("consent").checked ? "Confirm permission to continue." : "Ready.");
+  if (state.busy) return;
+  if (state.err) return say(state.err);
+  say(!state.avatar ? "Pick an avatar." : !v ? "Pick a voice." : v.mode !== "audio" && !lengthOk() ? "Script needs to run 1:00 to 5:00." : !$("consent").checked ? "Confirm permission to continue." : "Ready.");
 }
 $("consent").onchange = refresh;
 
 $("generate").onclick = async () => {
-  state.busy = true; $("generate").disabled = true; $("exportBtn").disabled = true;
+  state.err = ""; state.busy = true; $("generate").disabled = true; $("exportBtn").disabled = true;
   try {
     const v = state.voice, fd = new FormData();
     fd.append("ratio", state.ratio.join(":")); fd.append("script", $("script").value);
@@ -228,7 +241,7 @@ $("generate").onclick = async () => {
     const { jobId } = await api("/video", { method: "POST", body: fd });
     addHistory(jobId); $("stage").scrollIntoView({ behavior: "smooth", block: "start" });
     await poll(jobId);
-  } catch (err) { say("Something went wrong: " + err.message); }
+  } catch (err) { state.err = "Could not make the video: " + err.message; }
   state.busy = false; refresh();
 };
 async function poll(jobId) {
@@ -257,7 +270,7 @@ function renderHistory() {
 $("history").onclick = async e => {
   const b = e.target.closest("button"); if (!b || state.busy) return;
   state.busy = true; $("exportBtn").disabled = true;
-  try { await poll(b.dataset.id); $("stage").scrollIntoView({ behavior: "smooth" }); } catch (err) { say("Something went wrong: " + err.message); }
+  try { await poll(b.dataset.id); $("stage").scrollIntoView({ behavior: "smooth" }); } catch (err) { state.err = "Could not open that video: " + err.message; }
   state.busy = false; refresh();
 };
 renderHistory();
@@ -294,5 +307,6 @@ function resetLists() {
 $("script").oninput(); renderAvatars(); renderVoices();
 fetch(API + "/config").then(r => r.json()).then(c => {
   $("access").hidden = !c.locked;
-  if (!c.ready) say("HEYGEN_API_KEY is not set on the server yet. Add it in Cloudflare, then redeploy.");
-}).catch(() => {}).finally(() => { loadAvatars(); loadVoices(); });
+  if (!c.ready) { state.err = "HEYGEN_API_KEY is not set on the server yet. Add it in Cloudflare, then redeploy."; refresh(); }
+}).catch(() => {});
+loadAvatars(); loadVoices();
